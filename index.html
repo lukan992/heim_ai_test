@@ -1,0 +1,872 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>algobazzar — ИИ-решения для бизнеса</title>
+  <meta name="description" content="algobazzar — внедряем ИИ под бизнес-результат: аудит, прототип 2–4 недели, пилот, масштабирование. Снижаем издержки, ускоряем продажи и процессы.">
+  <meta name="color-scheme" content="dark">
+  <style>
+    :root{
+      --bg:#0a0d0c;
+      --bg-2:#0f1413;
+      --text:#eef2f0;
+      --muted:#a3b0ab;
+      --emerald:#10b981;
+      --emerald-700:#047857;
+      --glass:rgba(255,255,255,0.06);
+      --glass-border:rgba(255,255,255,0.14);
+      --accent-glow: rgba(16,185,129,0.25);
+      --maxw:1120px;
+      --radius:16px;
+      --shadow: 0 10px 30px rgba(0,0,0,0.45);
+      --transition: 250ms cubic-bezier(.2,.7,.3,1);
+    }
+    *{box-sizing:border-box}
+    html,body{
+      margin:0;
+      padding:0;
+      background:var(--bg);
+      color:var(--text);
+      font:16px/1.6 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Arial;
+      overflow-x:hidden;
+    }
+    a{color:inherit;text-decoration:none}
+    .container{width:100%;max-width:var(--maxw);margin:0 auto;padding:0 20px}
+    /* фон */
+    .stage{
+      position:fixed; inset:0; z-index:-2;
+      background:
+        radial-gradient(1200px 800px at 80% -10%, rgba(16,185,129,0.08), transparent 60%),
+        radial-gradient(900px 600px at -10% 20%, rgba(255,255,255,0.04), transparent 60%),
+        linear-gradient(180deg, #0b0f0e 0%, #0a0d0c 100%);
+    }
+    .grid-overlay{
+      position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:.55;
+      background:
+        linear-gradient(transparent 0, rgba(255,255,255,.02) 1px),
+        linear-gradient(90deg, transparent 0, rgba(255,255,255,.02) 1px);
+      background-size: 100% 32px, 32px 100%;
+      mask-image: radial-gradient(1200px 800px at 50% 0, #000 40%, transparent 80%);
+    }
+    .blobs{
+      position:fixed; inset:0; z-index:-1; pointer-events:none; overflow:hidden;
+      filter: blur(40px) saturate(130%);
+      mix-blend-mode: screen;
+    }
+    .blob{
+      position:absolute; width:380px; height:380px; border-radius:40% 60% 55% 45% / 40% 40% 60% 60%;
+      background: radial-gradient(circle at 30% 30%, rgba(16,185,129,.35), rgba(16,185,129,.05) 70%);
+      animation: blobFloat 18s ease-in-out infinite;
+      opacity:.55;
+    }
+    .blob.b2{left:70%; top:20%; width:460px; height:460px; animation-duration:22s}
+    .blob.b3{left:-6%; bottom:10%; width:520px; height:520px; animation-duration:26s}
+    @keyframes blobFloat{
+      0%{transform: translate3d(0,0,0) rotate(0deg)}
+      33%{transform: translate3d(20px,-25px,0) rotate(8deg)}
+      66%{transform: translate3d(-15px,20px,0) rotate(-10deg)}
+      100%{transform: translate3d(0,0,0) rotate(0deg)}
+    }
+
+    /* навигация */
+    header{
+      position:sticky; top:0; z-index:50; backdrop-filter: blur(10px) saturate(130%);
+      -webkit-backdrop-filter: blur(10px) saturate(130%);
+      background: color-mix(in oklab, var(--bg) 88%, black 12%);
+      border-bottom: 1px solid rgba(255,255,255,.06);
+    }
+    .nav{display:flex; align-items:center; justify-content:space-between; gap:16px; height:64px}
+    .brand{display:flex; align-items:center; gap:10px; font-weight:700; letter-spacing:.2px}
+    .brand .logo{
+      width:28px; height:28px; border-radius:8px;
+      background: conic-gradient(from 180deg at 50% 50%, rgba(16,185,129,.9), rgba(16,185,129,.2));
+      box-shadow: 0 0 0 2px rgba(16,185,129,.25), 0 8px 30px var(--accent-glow);
+    }
+    .menu{display:flex; align-items:center; gap:18px; flex-wrap:wrap}
+    .menu a{opacity:.85}
+    .menu a:hover{opacity:1}
+    .cta{display:flex; gap:12px; align-items:center}
+    .btn{
+      display:inline-flex; align-items:center; justify-content:center; gap:8px;
+      height:42px; padding:0 16px; border-radius:12px; border:1px solid var(--glass-border);
+      background: var(--glass);
+      backdrop-filter: blur(12px) saturate(140%); -webkit-backdrop-filter: blur(12px) saturate(140%);
+      box-shadow: var(--shadow); transition: transform var(--transition), background var(--transition), border-color var(--transition);
+      cursor:pointer; user-select:none; position:relative; overflow:hidden;
+    }
+    .btn:focus-visible{outline:2px solid var(--emerald); outline-offset:2px}
+    .btn-primary{background: linear-gradient(180deg, var(--emerald) 0%, #0fa678 100%); border-color: rgba(16,185,129,.4); color:#06110e}
+    .btn-primary:hover{transform: translateY(-1px); filter: brightness(1.02)}
+    .btn-ghost:hover{border-color: rgba(255,255,255,.28)}
+    .btn .shine{position:absolute; inset:-200% -50% auto auto; width:120%; height:200%; transform: rotate(25deg); background: linear-gradient(90deg, transparent 0, rgba(255,255,255,.1) 50%, transparent 100%); animation: shine 4.5s linear infinite}
+    @keyframes shine{0%{transform:translateX(-60%) rotate(25deg)}100%{transform:translateX(30%) rotate(25deg)}}
+    /* бургер */
+    .nav-toggle{
+      display:none; width:34px; height:34px; border-radius:999px;
+      border:1px solid var(--glass-border); background:var(--glass);
+      align-items:center; justify-content:center; cursor:pointer;
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    }
+    .nav-toggle span,
+    .nav-toggle span::before,
+    .nav-toggle span::after{
+      display:block; width:16px; height:2px;
+      background:var(--text); border-radius:999px; position:relative; transition:transform var(--transition), opacity var(--transition);
+    }
+    .nav-toggle span::before,
+    .nav-toggle span::after{content:""; position:absolute; left:0}
+    .nav-toggle span::before{top:-5px}
+    .nav-toggle span::after{top:5px}
+    header.nav-open .nav-toggle span{transform:rotate(45deg)}
+    header.nav-open .nav-toggle span::before{transform:rotate(-90deg); top:0}
+    header.nav-open .nav-toggle span::after{opacity:0}
+
+    /* прогресс скролла */
+    .progress{
+      position:absolute; left:0; bottom:-1px; height:2px; width:0%;
+      background: linear-gradient(90deg, rgba(16,185,129,.1), var(--emerald));
+      box-shadow: 0 0 12px rgba(16,185,129,.6);
+      transition: width 80ms linear;
+    }
+
+    /* секции */
+    section{padding:80px 0}
+    .h1{font-size:48px; line-height:1.1; letter-spacing:.2px; margin:0 0 18px}
+    .h2{font-size:32px; line-height:1.2; margin:0 0 16px}
+    .h3{font-size:20px; line-height:1.3; margin:0 0 8px}
+    .muted{color:var(--muted)}
+    .pill{display:inline-flex; align-items:center; gap:8px; font-size:12px; padding:6px 10px; border-radius:999px; border:1px solid var(--glass-border); background:var(--glass)}
+    .grid{display:grid; gap:16px}
+    .g-2{grid-template-columns: repeat(2, minmax(0,1fr))}
+    .g-3{grid-template-columns: repeat(3, minmax(0,1fr))}
+    .g-4{grid-template-columns: repeat(4, minmax(0,1fr))}
+    @media (max-width:960px){
+      .g-4{grid-template-columns:1fr 1fr}
+      .g-3{grid-template-columns:1fr 1fr}
+      .g-2{grid-template-columns:1fr}
+    }
+    .card{
+      position:relative; padding:20px; border-radius:var(--radius);
+      background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03));
+      border:1px solid var(--glass-border);
+      backdrop-filter: blur(12px) saturate(140%); -webkit-backdrop-filter: blur(12px) saturate(140%);
+      box-shadow: var(--shadow);
+      transition: transform var(--transition), border-color var(--transition);
+    }
+    .card:hover{transform: translateY(-4px)}
+    .kpi{font-size:28px; font-weight:700}
+    .tag{display:inline-block; font-size:12px; padding:4px 8px; border:1px solid var(--glass-border); border-radius:10px; opacity:.9}
+    .ok{color:var(--emerald)}
+
+    /* hero */
+    #hero{padding:110px 0 80px}
+    .hero-wrap{display:grid; gap:24px; align-items:center; grid-template-columns: 1.2fr .8fr}
+    .hero-right{display:grid; gap:16px}
+    .stat{display:flex; gap:10px; align-items:baseline}
+    .stat .kpi{font-size:36px}
+    .glass-blob{
+      position:absolute; inset:auto auto -20% -10%; width:340px; height:340px; border-radius:50%;
+      background: radial-gradient(circle at 30% 30%, rgba(16,185,129,.25), rgba(16,185,129,.05) 60%);
+      filter: blur(30px); z-index:-1;
+    }
+    @media (max-width:960px){
+      .hero-wrap{grid-template-columns:1fr}
+    }
+
+    /* процесс */
+    .timeline{position:relative}
+    .timeline:before{content:""; position:absolute; left:12px; top:0; bottom:0; width:2px; background:rgba(255,255,255,.08)}
+    .step{position:relative; padding-left:36px}
+    .step:before{content:""; position:absolute; left:6px; top:6px; width:12px; height:12px; border-radius:50%; background:var(--emerald); box-shadow:0 0 0 4px rgba(16,185,129,.18)}
+
+    /* faq */
+    details{background:var(--glass); border:1px solid var(--glass-border); border-radius:12px; padding:14px 16px}
+    details+details{margin-top:10px}
+    summary{cursor:pointer; list-style:none}
+    summary::-webkit-details-marker{display:none}
+
+    /* таблицы */
+    table{
+      width:100%;
+      border-collapse:separate;
+      border-spacing:0;
+      overflow:hidden;
+      border-radius:12px;
+      border:1px solid var(--glass-border);
+    }
+    th,td{padding:12px 14px; text-align:left}
+    thead th{background:rgba(255,255,255,.05)}
+    tbody tr:nth-child(odd){background:rgba(255,255,255,.03)}
+    tbody tr:hover{background:rgba(255,255,255,.05)}
+
+    .table-wrap{
+      width:100%;
+      overflow-x:auto;
+      -webkit-overflow-scrolling:touch;
+    }
+    .table-wrap table{
+      min-width:640px;
+    }
+
+    /* модалка */
+    .modal-backdrop{position:fixed; inset:0; background:rgba(0,0,0,.55); display:none; align-items:center; justify-content:center; z-index:100}
+    .modal{width:min(640px, 92vw); background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03)); border:1px solid var(--glass-border); border-radius:16px; padding:20px; box-shadow: var(--shadow); backdrop-filter: blur(10px)}
+    .modal-backdrop.show{display:flex}
+    .form-row{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+    @media (max-width:720px){.form-row{grid-template-columns:1fr}}
+    input,textarea,select{
+      width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--glass-border); background: rgba(255,255,255,.04); color:var(--text);
+      transition: border-color var(--transition)
+    }
+    input:focus,textarea:focus,select:focus{outline:none; border-color: var(--emerald)}
+    .hint{font-size:12px; color:var(--muted)}
+    .mt8{margin-top:8px}
+
+    /* reveal */
+    .reveal{opacity:0; transform: translateY(16px); will-change: transform, opacity}
+    .reveal.visible{opacity:1; transform:none; transition: transform 700ms cubic-bezier(.2,.7,.3,1), opacity 700ms}
+
+    /* утилиты */
+    .chips{display:flex; flex-wrap:wrap; gap:8px}
+    .mb8{margin-bottom:8px}.mb12{margin-bottom:12px}.mb16{margin-bottom:16px}.mb24{margin-bottom:24px}.mb32{margin-bottom:32px}
+    .row{display:flex; gap:12px; flex-wrap:wrap; align-items:center}
+    .right{justify-content:flex-end}
+    .center{text-align:center}
+    .ghost{opacity:.85}
+    .nowrap{white-space:nowrap}
+
+    @media (prefers-reduced-motion: reduce){
+      *{animation:none!important; transition:none!important}
+    }
+
+    /* МОБИЛЬНАЯ АДАПТАЦИЯ */
+    @media (max-width:880px){
+      .container{padding:0 16px}
+      .nav{height:58px}
+      .menu{
+        position:fixed;
+        inset:64px 12px auto 12px;
+        flex-direction:column;
+        align-items:flex-start;
+        padding:12px 14px;
+        border-radius:16px;
+        background:linear-gradient(180deg, rgba(15,20,19,.97), rgba(10,13,12,.97));
+        transform:translateY(-8px);
+        opacity:0;
+        pointer-events:none;
+        transition:opacity var(--transition), transform var(--transition);
+      }
+      header.nav-open .menu{
+        opacity:1;
+        pointer-events:auto;
+        transform:none;
+      }
+      .cta{display:none}
+      .nav-toggle{display:flex}
+    }
+    @media (max-width:720px){
+      section{padding:60px 0}
+      #hero{padding:90px 0 60px}
+      .h1{font-size:32px}
+      .h2{font-size:24px}
+      .h3{font-size:18px}
+      .card{padding:16px}
+      .stat .kpi{font-size:28px}
+
+      .table-wrap table{
+        min-width:560px;
+        font-size:13px;
+      }
+      th,td{
+        padding:10px 8px;
+      }
+
+      #hero .row{
+        justify-content:flex-start;
+      }
+      #hero .ghost{
+        width:100%;
+        justify-content:flex-start;
+      }
+      footer .row{
+        flex-direction:column;
+        align-items:flex-start;
+        gap:6px;
+      }
+    }
+    /* ещё один брейкпоинт — на самых узких экранах по одной карточке в ряд */
+    @media (max-width:540px){
+      .g-3,
+      .g-4{
+        grid-template-columns:1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- фон -->
+  <div class="stage"></div>
+  <div class="blobs" aria-hidden="true">
+    <div class="blob b1"></div>
+    <div class="blob b2"></div>
+    <div class="blob b3"></div>
+  </div>
+  <div class="grid-overlay"></div>
+
+  <!-- шапка -->
+  <header>
+    <div class="container nav">
+      <div class="brand"><div class="logo" aria-hidden="true"></div> algobazzar</div>
+      <nav class="menu">
+        <a href="#services">Услуги</a>
+        <a href="#solutions">Решения</a>
+        <a href="#cases">Кейсы</a>
+        <a href="#process">Процесс</a>
+        <a href="#tech">Технологии</a>
+        <a href="#pricing">Цены</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <div class="cta">
+        <button class="btn btn-ghost" onclick="document.getElementById('contact').scrollIntoView({behavior:'smooth'})">Контакты</button>
+        <button class="btn btn-primary btn-magnet" onclick="openConsultModal()"><span class="shine"></span>Получить консультацию</button>
+      </div>
+      <button class="nav-toggle" id="navToggle" aria-label="Открыть навигацию">
+        <span></span>
+      </button>
+      <div class="progress" id="progress"></div>
+    </div>
+  </header>
+
+  <main>
+    <!-- 1) Хиро -->
+    <section id="hero" class="reveal">
+      <div class="container hero-wrap">
+        <div>
+          <span class="pill mb12">ИИ под бизнес-результат</span>
+          <h1 class="h1">Внедряем ИИ, который снижает издержки и ускоряет процессы</h1>
+          <p class="muted mb24">От диагностики до production. Проверяемая ценность за <b>2–4 недели</b>: прототип на ваших данных, затем пилот и масштабирование.</p>
+          <div class="row mb24">
+            <button class="btn btn-primary btn-magnet" onclick="openConsultModal()"><span class="shine"></span>Получить консультацию</button>
+            <a class="btn btn-ghost" href="#cases">Смотреть кейсы</a>
+          </div>
+          <div class="row ghost">
+            <div class="stat"><span class="kpi">80+</span><span class="muted">проектов</span></div>
+            <div class="stat"><span class="kpi">12</span><span class="muted">стран</span></div>
+            <div class="stat"><span class="kpi">8</span><span class="muted">отраслей</span></div>
+          </div>
+          <div class="glass-blob" aria-hidden="true"></div>
+        </div>
+        <div class="hero-right">
+          <div class="card">
+            <div class="mb8">Ценностное предложение</div>
+            <div class="h3">«От гипотезы до эффекта в деньгах за 90 дней»</div>
+            <div class="muted">Сфокусированы на TCO, payback и качестве моделей в эксплуатации.</div>
+          </div>
+          <div class="card">
+            <div class="mb8">Сроки</div>
+            <div class="row"><span class="kpi">2–4</span><span class="muted">недели — прототип</span></div>
+            <div class="row"><span class="kpi">4–12</span><span class="muted">недель — внедрение</span></div>
+          </div>
+          <div class="card">
+            <div class="mb8">Гарантии</div>
+            <div class="muted">Чёткие точки решения на каждом этапе. Прозрачные метрики качества и бизнес-эффекта.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2) Кто мы -->
+    <section id="about" class="reveal">
+      <div class="container">
+        <h2 class="h2">Кто мы</h2>
+        <p class="muted mb16">algobazzar — инженерная команда по внедрению ИИ. Экспертиза в LLM, мультимодальности, RAG, классическом ML и MLOps. Работаем с e-commerce, финтехом, производством, логистикой, telecom и b2b-сервисами.</p>
+        <div class="grid g-3">
+          <div class="card"><div class="h3">Опыт</div><div class="muted">80+ проектов от прототипов до high-load production. Регламенты релизов и катастрофоустойчивости.</div></div>
+          <div class="card"><div class="h3">География</div><div class="muted">Практика внедрений в 12 странах. Учёт комплаенса и локальных ограничений данных.</div></div>
+          <div class="card"><div class="h3">Доверие</div><div class="muted">Повторные проекты и расширения — основной канал роста. Рекомендации по результату.</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3) Что мы делаем -->
+    <section id="services" class="reveal">
+      <div class="container">
+        <h2 class="h2">Что мы делаем</h2>
+        <div class="grid g-3">
+          <div class="card"><div class="h3">Аудит и стратегия ИИ</div><div class="muted">Оцениваем потенциал, данные и TCO. Дорожная карта на 6–12 мес.</div></div>
+          <div class="card"><div class="h3">Prototyping</div><div class="muted">Опыт с данными клиента. Ценность за 2–4 недели.</div></div>
+          <div class="card"><div class="h3">Внедрение</div><div class="muted">От интеграций до мониторинга качества моделей в эксплуатации.</div></div>
+          <div class="card"><div class="h3">Кастомные модели</div><div class="muted">Fine-tuning/LoRA на доменных данных. Контроль качества/дрейфа.</div></div>
+          <div class="card"><div class="h3">Автоматизация процессов</div><div class="muted">LLM-агенты+RPA. Убираем ручные рутинные операции.</div></div>
+          <div class="card"><div class="h3">Агентные решения</div><div class="muted">Многошаговые агенты с планированием, инструментами и безопасностью.</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4) Для кого -->
+    <section id="audiences" class="reveal">
+      <div class="container">
+        <h2 class="h2">Для кого это</h2>
+        <div class="grid g-4">
+          <div class="card"><div class="h3">SMB</div><div class="muted mb8">Боль: ручные операции, нехватка инженеров.</div><div>Результат: −20–40% операционных затрат за счёт автоматизации.</div></div>
+          <div class="card"><div class="h3">Enterprise</div><div class="muted mb8">Боль: разрозненные данные, сложная инфраструктура.</div><div>Результат: масштабируемая платформа ИИ и сокращение time-to-value.</div></div>
+          <div class="card"><div class="h3">E-commerce</div><div class="muted mb8">Боль: конверсия, удержание, нагрузка саппорта.</div><div>Результат: персонализация, copilot продаж, автоответы L2/L3.</div></div>
+          <div class="card"><div class="h3">Финансы/Производство</div><div class="muted mb8">Боль: фрод/простои, контроль качества.</div><div>Результат: антифрод на графах, предиктивное обслуживание.</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5) Решения по задачам -->
+    <section id="solutions" class="reveal">
+      <div class="container">
+        <h2 class="h2">Решения под бизнес-цели</h2>
+        <div class="grid g-3">
+          <div class="card"><div class="h3">Снижение ручных операций</div><div class="muted mb8">Боль → RPA+LLM агенты</div><div>Эффект: −30–60% времени на типовые задачи, рост точности ввода данных.</div></div>
+          <div class="card"><div class="h3">Ускорение продаж</div><div class="muted mb8">Боль → Copilot/рекомендательные</div><div>Эффект: +12–25% выручки за счёт рекомендаций и ускорения коммуникаций.</div></div>
+          <div class="card"><div class="h3">Антифрод</div><div class="muted mb8">Боль → графовые модели + аномалии</div><div>Эффект: −20–40% потерь, снижение ложноположительных.</div></div>
+          <div class="card"><div class="h3">Повышение LTV</div><div class="muted mb8">Боль → персонализация</div><div>Эффект: +8–18% повторных покупок, рост среднего чека.</div></div>
+          <div class="card"><div class="h3">Операционная аналитика</div><div class="muted mb8">Боль → RAG-BI</div><div>Эффект: self-service ответы на данных с контролем источников.</div></div>
+          <div class="card"><div class="h3">Документооборот</div><div class="muted mb8">Боль → NER/OCR + LLM</div><div>Эффект: минуты вместо часов на разбор заявок/договора.</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6) Кейсы -->
+    <section id="cases" class="reveal">
+      <div class="container">
+        <h2 class="h2">Кейсы и результаты</h2>
+        <div class="grid g-3">
+          <div class="card">
+            <div class="tag">E-commerce • Саппорт</div>
+            <div class="h3 mb8">RAG-ассистент L2/L3</div>
+            <div class="muted mb8">Стек: LLM, RAG, векторное хранилище, FastAPI, Grafana</div>
+            <div class="mb8">Эффект: −65% времени ответа, −30% обращений в линию, экономия ~ ₽40м/год</div>
+            <blockquote class="muted">«Перевели базу знаний в RAG и закрыли хвосты SLA на пике сезонности»</blockquote>
+          </div>
+          <div class="card">
+            <div class="tag">Банк • Риск-контур</div>
+            <div class="h3 mb8">Антифрод на графах</div>
+            <div class="muted mb8">Стек: GraphML (GraphSAGE), LightGBM, Kafka, Airflow</div>
+            <div>Эффект: −23% фрод-потерь, TTD в секундах, окупаемость 5 месяцев</div>
+          </div>
+          <div class="card">
+            <div class="tag">Производство • ТОиР</div>
+            <div class="h3 mb8">Предиктивное обслуживание</div>
+            <div class="muted mb8">Стек: тайм-серии, аномалии, Prometheus, K8s</div>
+            <div>Эффект: −18% простоев, +7% OEE, быстрый пилот за 8 недель</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7) Процесс -->
+    <section id="process" class="reveal">
+      <div class="container">
+        <h2 class="h2">Как мы работаем</h2>
+        <div class="timeline grid g-2">
+          <div class="card step">
+            <div class="h3">Диагностика (1–2 недели)</div>
+            <div class="muted">Данные, цели, метрики, TCO. Решение о гипотезах.</div>
+          </div>
+          <div class="card step">
+            <div class="h3">Гипотеза</div>
+            <div class="muted">Выбор подхода, метрики успеха, план эксперимента.</div>
+          </div>
+          <div class="card step">
+            <div class="h3">Прототип (2–4 недели)</div>
+            <div class="muted">Опыт на ваших данных. Демонстрация ценности.</div>
+          </div>
+          <div class="card step">
+            <div class="h3">Пилот</div>
+            <div class="muted">Интеграции, доступы, мониторинг, A/B-оценка.</div>
+          </div>
+          <div class="card step">
+            <div class="h3">Масштабирование и поддержка</div>
+            <div class="muted">SLA, retraining, MLOps, контроль дрейфа.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8) Технологии -->
+    <section id="tech" class="reveal">
+      <div class="container">
+        <h2 class="h2">Технологии и стек</h2>
+        <div class="chips mb12">
+          <span class="tag">LLM/мультимодальность</span><span class="tag">RAG</span><span class="tag">Fine-tuning/LoRA</span><span class="tag">Агенты</span>
+          <span class="tag">PyTorch</span><span class="tag">TensorFlow</span><span class="tag">scikit-learn</span>
+          <span class="tag">LangChain</span><span class="tag">Haystack</span><span class="tag">Milvus/FAISS</span><span class="tag">Elasticsearch</span>
+          <span class="tag">Airflow</span><span class="tag">Kafka</span><span class="tag">Spark</span>
+          <span class="tag">Docker</span><span class="tag">Kubernetes</span><span class="tag">KServe/Triton</span>
+          <span class="tag">Prometheus</span><span class="tag">Grafana</span><span class="tag">dbt</span>
+        </div>
+        <div class="muted">Акцент на надёжность, наблюдаемость и масштабируемость: версионирование данных/моделей, CI/CD, фича-сторы, канареечные релизы.</div>
+      </div>
+    </section>
+
+    <!-- 9) Безопасность -->
+    <section id="security" class="reveal">
+      <div class="container">
+        <h2 class="h2">Безопасность и конфиденциальность</h2>
+        <div class="grid g-3">
+          <div class="card"><div class="h3">Данные</div><div class="muted">Изоляция окружений, минимально необходимые доступы, шифрование в покое/транзите.</div></div>
+          <div class="card"><div class="h3">Приватные модели</div><div class="muted">Опция on-prem/VPC. Контроль токенизации, журналирование промптов.</div></div>
+          <div class="card"><div class="h3">Соответствие</div><div class="muted">Практики под ISO 27001, SOC 2, GDPR — если применимо для вашей юрисдикции.</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 10) Интеграции -->
+    <section id="integrations" class="reveal">
+      <div class="container">
+        <h2 class="h2">Интеграции</h2>
+        <div class="chips">
+          <span class="tag">CRM: Salesforce, HubSpot, 1C, MS Dynamics</span>
+          <span class="tag">ERP: SAP, Oracle</span>
+          <span class="tag">Helpdesk: Zendesk, Jira, ServiceNow</span>
+          <span class="tag">BI: Power BI, Tableau, Looker</span>
+          <span class="tag">DWH: BigQuery, Snowflake, ClickHouse</span>
+          <span class="tag">Data: Postgres, S3/GCS</span>
+          <span class="tag">Коммуникации: Exchange, Slack, Telegram</span>
+          <span class="tag">Телеком/почта API</span>
+        </div>
+        <div class="hint">Быстрые коннекторы + адаптация под внутренние API.</div>
+      </div>
+    </section>
+
+    <!-- 11) Экономический эффект -->
+    <section id="roi" class="reveal">
+      <div class="container">
+        <h2 class="h2">Экономический эффект и ROI</h2>
+        <div class="grid g-2">
+          <div class="card">
+            <div class="h3 mb8">Как считаем</div>
+            <ul class="muted">
+              <li>TCO продукта (инфраструктура, лицензии, поддержка)</li>
+              <li>Payback: (затраты на прототип+внедрение) / ежемесячная экономия</li>
+              <li>Эффект: прирост выручки, снижение затрат, сокращение времени цикла</li>
+            </ul>
+            <div class="hint">Все расчёты — ориентировочные до валидации на ваших данных.</div>
+          </div>
+          <div class="card">
+            <div class="h3 mb8">Калькулятор (пример)</div>
+            <div class="form-row">
+              <div><label>Сотрудников в процессе<input id="emp" type="number" min="1" value="25"></label></div>
+              <div><label>Часовая ставка, ₽<input id="rate" type="number" min="0" value="1500"></label></div>
+            </div>
+            <div class="form-row">
+              <div><label>Минут на задачу<input id="mins" type="number" min="1" value="12"></label></div>
+              <div><label>Задач в месяц<input id="tasks" type="number" min="1" value="4500"></label></div>
+            </div>
+            <div class="form-row">
+              <div><label>Автоматизируемая доля, %<input id="auto" type="number" min="0" max="100" value="45"></label></div>
+              <div><label>Погрешность, %<input id="uncert" type="number" min="0" max="100" value="10"></label></div>
+            </div>
+            <div class="row right mb12"><button class="btn btn-ghost" onclick="calcROI()">Рассчитать</button></div>
+            <div id="roiOut" class="muted">Введите параметры и нажмите «Рассчитать».</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 12) Модели сотрудничества и цены -->
+    <section id="pricing" class="reveal">
+      <div class="container">
+        <h2 class="h2">Модели сотрудничества и ориентиры стоимости</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Модель</th><th>Для чего</th><th>Срок</th><th>Ориентиры, ₽</th></tr></thead>
+            <tbody>
+              <tr><td><b>Fixed-price прототип</b></td><td>Проверка ценности на ваших данных</td><td>2–4 недели</td><td>1.2–2.0 млн</td></tr>
+              <tr><td><b>T&M внедрение</b></td><td>Интеграции, пилот, прод</td><td>4–12 недель</td><td>6–12 млн / проект</td></tr>
+              <tr><td><b>Подписка поддержка</b></td><td>Мониторинг, retraining, доработки</td><td>мес.</td><td>150–600 тыс./мес.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="hint">Цены зависят от данных, SLA и инфраструктуры. Детальный расчёт — после диагностики.</div>
+      </div>
+    </section>
+
+    <!-- 13) SLA -->
+    <section id="sla" class="reveal">
+      <div class="container">
+        <h2 class="h2">SLA и поддержка</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>План</th><th>Время реакции</th><th>Мониторинг</th><th>Retraining</th><th>Примечания</th></tr></thead>
+            <tbody>
+              <tr><td>Bronze</td><td>8 часов</td><td>Базовые метрики</td><td>ежеквартально</td><td>Рабочие часы</td></tr>
+              <tr><td>Silver</td><td>4 часа</td><td>Метрики+дрейф</td><td>ежемесячно</td><td>Расширенная поддержка</td></tr>
+              <tr><td>Gold</td><td>1 час</td><td>24/7, алерты</td><td>по событию</td><td>Критичные контуры</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 14) Готовые модули -->
+    <section id="modules" class="reveal">
+      <div class="container">
+        <h2 class="h2">Готовые модули и шаблоны</h2>
+        <div class="grid g-3">
+          <div class="card"><div class="h3">Автоответы саппорта</div><div class="muted">RAG+LLM, шаблоны тональности, эскалация по правилам.</div></div>
+          <div class="card"><div class="h3">Генерация КП</div><div class="muted">Из CRM/каталога → согласованный документ за минуты.</div></div>
+          <div class="card"><div class="h3">Антифрод</div><div class="muted">Онлайн-скоринг операций + графовые связи.</div></div>
+          <div class="card"><div class="h3">Заполнитель CRM</div><div class="muted">NER/OCR, нормализация полей и дедупликация.</div></div>
+          <div class="card"><div class="h3">Отчётность</div><div class="muted">LLM-запросы к BI, авто-брифинги руководству.</div></div>
+          <div class="card"><div class="h3">Контент-ассистент</div><div class="muted">Доменные правила, бренд-тон, антиплагиат.</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 15) Индивидуальная разработка -->
+    <section id="custom" class="reveal">
+      <div class="container">
+        <h2 class="h2">Индивидуальная разработка</h2>
+        <div class="card">
+          <div class="row"><span class="tag">Исследование</span><span class="tag">Архитектура</span><span class="tag">Внедрение</span><span class="tag">Эксплуатация</span></div>
+          <div class="muted">Гибкая архитектура «под боль»: требования отрасли, ограничения данных, комплаенс и производительность.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 16) FAQ -->
+    <section id="faq" class="reveal">
+      <div class="container">
+        <h2 class="h2">FAQ</h2>
+        <details><summary><b>Какие данные нужны?</b></summary><div class="muted">Зависит от задачи. Базово: выгрузки транзакций/логов/документов и схема систем. Поможем с очисткой и анонимизацией.</div></details>
+        <details><summary><b>Сроки прототипа?</b></summary><div class="muted">2–4 недели на согласованный use-case при наличии доступов и данных.</div></details>
+        <details><summary><b>Риски и точность?</b></summary><div class="muted">Работаем метриками качества (precision/recall/SDR и т.д.), A/B-оценка на пилоте, fallback-сценарии.</div></details>
+        <details><summary><b>Интеграции?</b></summary><div class="muted">Есть готовые коннекторы к CRM/ERP/Helpdesk/BI и адаптация под внутренние API.</div></details>
+        <details><summary><b>Безопасность?</b></summary><div class="muted">Разделение сред, журналирование, приватные модели/VPC, шифрование.</div></details>
+        <details><summary><b>Кто поддерживает продукт?</b></summary><div class="muted">Наша команда MLOps/инженеров по подписке в рамках выбранного SLA.</div></details>
+      </div>
+    </section>
+
+    <!-- 17) Команда -->
+    <section id="team" class="reveal">
+      <div class="container">
+        <h2 class="h2">Команда</h2>
+        <div class="grid g-4">
+          <div class="card"><div class="h3">Архитекторы ИИ</div><div class="muted">Опыт проектирования высоконагруженных AI-систем, безопасность и масштабирование.</div></div>
+          <div class="card"><div class="h3">ML-инженеры</div><div class="muted">От фичей и тренировки до оценки и сервинга.</div></div>
+          <div class="card"><div class="h3">MLOps</div><div class="muted">CI/CD моделей, мониторинг, дрейф, retraining.</div></div>
+          <div class="card"><div class="h3">Продукт-менеджеры</div><div class="muted">Фокус на бизнес-метриках и time-to-value.</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 18) Партнёры -->
+    <section id="partners" class="reveal">
+      <div class="container">
+        <h2 class="h2">Партнёры и сертификации</h2>
+        <div class="chips">
+          <span class="tag">Облака: собственные/VPC</span>
+          <span class="tag">DWH партнёрства</span>
+          <span class="tag">MLOps tooling</span>
+          <span class="tag">Security практики</span>
+        </div>
+        <div class="hint">Подтверждения компетенций предоставляем по запросу.</div>
+      </div>
+    </section>
+
+    <!-- 19) Блог -->
+    <section id="blog" class="reveal">
+      <div class="container">
+        <h2 class="h2">Блог и ресурсы</h2>
+        <div class="grid g-3">
+          <div class="card"><div class="h3">Чек-лист внедрения ИИ</div><div class="muted">Отбор кейсов, данные, безопасность, метрики.</div><a class="btn btn-ghost mt8" href="#contact">Получить PDF</a></div>
+          <div class="card"><div class="h3">RAG в проде: 12 уроков</div><div class="muted">Качество, кэширование, цитирование источников.</div><a class="btn btn-ghost mt8" href="#contact">Запросить</a></div>
+          <div class="card"><div class="h3">Агенты и процессы</div><div class="muted">Оркестрация, инструменты, контроль.</div><a class="btn btn-ghost mt8" href="#contact">Запросить</a></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 20) CTA + контакт -->
+    <section id="contact" class="reveal">
+      <div class="container">
+        <div class="grid g-2">
+          <div class="card">
+            <h2 class="h2">Готовы обсудить ваш кейс?</h2>
+            <p class="muted">Оставьте контакты — вернёмся с первичной оценкой и шагами.</p>
+            <div class="row">
+              <button class="btn btn-primary btn-magnet" onclick="openConsultModal()"><span class="shine"></span>Получить консультацию</button>
+              <a class="btn btn-ghost" href="mailto:contact@algobazzar.com">Написать на email</a>
+            </div>
+          </div>
+          <div class="card">
+            <div class="h3">Контакты</div>
+            <div class="muted">Email: <a href="mailto:contact@algobazzar.com" class="ok">contact@algobazzar.com</a></div>
+            <div class="muted">Телефон: +7 (000) 000-00-00</div>
+            <div class="muted">Офис/онлайн-встречи: по записи</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- футер -->
+  <footer class="container" style="padding:30px 0 60px 50px; border-top:1px solid rgba(255,255,255,.06);">
+    <div class="row" style="justify-content:space-between">
+      <div class="ghost">© <span id="year"></span> algobazzar</div>
+      <div class="ghost">Политика конфиденциальности · Условия</div>
+    </div>
+  </footer>
+
+  <!-- модалка консультации -->
+  <div class="modal-backdrop" id="consultModal" role="dialog" aria-modal="true" aria-labelledby="consultTitle">
+    <div class="modal">
+      <div class="row" style="justify-content:space-between; align-items:center">
+        <div class="h3" id="consultTitle">Заявка на консультацию</div>
+        <button class="btn btn-ghost" onclick="closeConsultModal()">Закрыть</button>
+      </div>
+      <div class="form-row mb12">
+        <div><label>Имя<input id="cName" placeholder="Имя и фамилия"></label></div>
+        <div><label>Email<input id="cEmail" type="email" placeholder="name@company.com"></label></div>
+      </div>
+      <div class="form-row mb12">
+        <div><label>Компания<input id="cCompany" placeholder="ООО «Пример»"></label></div>
+        <div><label>Роль<select id="cRole"><option>Руководитель</option><option>Продукт/маркетинг</option><option>IT/данные</option><option>Другое</option></select></label></div>
+      </div>
+      <div class="mb12"><label>Опишите задачу<textarea id="cMsg" rows="4" placeholder="Кратко о процессах/данных и желаемом эффекте"></textarea></label></div>
+      <div class="row right">
+        <button class="btn btn-primary" onclick="submitConsult()">Отправить</button>
+      </div>
+      <div id="cStatus" class="hint"></div>
+    </div>
+  </div>
+
+  <script>
+    // год в футере
+    document.getElementById('year').textContent = new Date().getFullYear();
+
+    // прогресс скролла
+    function initScrollProgress(){
+      const bar = document.getElementById('progress');
+      const onScroll = () => {
+        const t = document.documentElement;
+        const h = t.scrollHeight - t.clientHeight;
+        const p = (t.scrollTop / (h||1)) * 100;
+        bar.style.width = p + '%';
+      };
+      addEventListener('scroll', onScroll, {passive:true});
+      onScroll();
+    }
+
+    // reveal on scroll
+    function initScrollReveal(){
+      const els = [...document.querySelectorAll('.reveal')];
+      const io = new IntersectionObserver((entries)=>{
+        for(const e of entries){
+          if(e.isIntersecting){
+            e.target.classList.add('visible');
+            io.unobserve(e.target);
+          }
+        }
+      },{threshold:.15});
+      els.forEach(el=>io.observe(el));
+    }
+
+    // «магнит» для CTA
+    function initMagneticButtons(){
+      const magnets = [...document.querySelectorAll('.btn-magnet')];
+      magnets.forEach(btn=>{
+        const strength = 18;
+        btn.addEventListener('mousemove', (e)=>{
+          const r = btn.getBoundingClientRect();
+          const x = e.clientX - (r.left + r.width/2);
+          const y = e.clientY - (r.top + r.height/2);
+          btn.style.transform = `translate(${x/strength}px, ${y/strength}px)`;
+        });
+        btn.addEventListener('mouseleave', ()=> btn.style.transform = '');
+      });
+    }
+
+    // параллакс блобов
+    function initParallaxBlobs(){
+      const layer = document.querySelector('.blobs');
+      if(!layer) return;
+      window.addEventListener('mousemove', (e)=>{
+        const x = (e.clientX / innerWidth - .5) * 12;
+        const y = (e.clientY / innerHeight - .5) * 12;
+        layer.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      }, {passive:true});
+    }
+
+    // мобильное меню
+    function initMobileNav(){
+      const header = document.querySelector('header');
+      const toggle = document.getElementById('navToggle');
+      if(!header || !toggle) return;
+      toggle.addEventListener('click', ()=>{
+        header.classList.toggle('nav-open');
+      });
+      document.querySelectorAll('.menu a').forEach(link=>{
+        link.addEventListener('click', ()=> header.classList.remove('nav-open'));
+      });
+    }
+
+    // модалка
+    function openConsultModal(){ document.getElementById('consultModal').classList.add('show'); }
+    function closeConsultModal(){ document.getElementById('consultModal').classList.remove('show'); }
+
+    // форма консультации (мок)
+    function submitConsult(){
+      const name = document.getElementById('cName').value.trim();
+      const email = document.getElementById('cEmail').value.trim();
+      const company = document.getElementById('cCompany').value.trim();
+      const msg = document.getElementById('cMsg').value.trim();
+      const status = document.getElementById('cStatus');
+      if(!name || !email){
+        status.textContent = 'Укажите имя и корректный email.';
+        status.style.color = '#ffb4a6';
+        return;
+      }
+      // TODO: заменить на реальный endpoint (CRM/helpdesk/email)
+      console.log({name,email,company,msg});
+      status.textContent = 'Готово. Мы свяжемся с вами в ближайшее время.';
+      status.style.color = '';
+      setTimeout(closeConsultModal, 900);
+    }
+
+    // ROI калькулятор (очень грубо, для оценки)
+    function calcROI(){
+      const nEmp = +document.getElementById('emp').value || 0;
+      const rate = +document.getElementById('rate').value || 0;
+      const mins = +document.getElementById('mins').value || 0;
+      const tasks = +document.getElementById('tasks').value || 0;
+      const auto = Math.min(100, Math.max(0, +document.getElementById('auto').value || 0)) / 100;
+      const uncert = Math.min(100, Math.max(0, +document.getElementById('uncert').value || 0)) / 100;
+
+      const hours = (tasks * mins) / 60;
+      const costBase = hours * rate;
+      const saving = costBase * auto * (1 - uncert);
+
+      const capex = 1.6e6;
+      const impl  = 8.0e6;
+      const opexM = 3.0e5;
+
+      const monthlyNet = Math.max(0, saving - opexM);
+      const payback = (capex + impl) / (monthlyNet || 1);
+
+      const fmt = (x)=> '₽ ' + Math.round(x).toLocaleString('ru-RU');
+      const out = `
+        Базовая стоимость процесса: ${fmt(costBase)} / мес.
+        Экономия от автоматизации: ${fmt(saving)} / мес.
+        Операционные затраты (поддержка): ${fmt(opexM)} / мес.
+        Чистый денежный поток: ${fmt(monthlyNet)} / мес.
+        Окупаемость: ${isFinite(payback)? payback.toFixed(1): '∞'} мес.
+      `.trim().replace(/\n\s+/g,'<br>');
+      document.getElementById('roiOut').innerHTML = out;
+    }
+
+    // инициализация
+    initScrollProgress();
+    initScrollReveal();
+    initMagneticButtons();
+    initParallaxBlobs();
+    initMobileNav();
+  </script>
+</body>
+</html>
